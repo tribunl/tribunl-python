@@ -1,0 +1,150 @@
+{
+ "provenance": "Live feed https://a2a.thetribunl.com/feed/verdicts.json fetched Dec 15, 2026 (generatedAt 2026-12-15T16:30:03Z). Leaves are the unique leaf values of the epoch rows, sorted ascending. Root and proof recomputed with tribunl.merkle_root and tribunl.merkle_proof and checked against the feed root.",
+ "epochs": [
+  {
+   "epoch": "2026-12-13",
+   "epochId": 20261213,
+   "root": "0xa1dba42377dac8bafeb89694b9b195f9f55781758fa4c2b033b974b68f96cf94",
+   "rootStatus": "published",
+   "chainId": 84532,
+   "publishedOnChainIds": [
+    84532
+   ],
+   "leaves": [
+    "0x16bba1df27b373a42edd55d0d16d60c0e80d48fab25a00d5623397d6b385428d",
+    "0x1a8aa1fb0eb7e38a260d476bac15224ce8a492272aa1c832ca84a6a2a0b0a652",
+    "0x3943592390333a9a8e8cd8b0e1b1b86480ae22a818276660f4b9e6a92eb829c1",
+    "0x3c8c65305dd4b3bba8dddb9ae95185fb635146ed8dd17a6ab416be4aec60905e",
+    "0x5015b0f32d23050a3c944fa0c9f4f0d21698928d335ba8936654c64a63f91f10",
+    "0x510c172a59ce08078885924ab8fabb2030ce4552a83f1a208fd15c1ccf352a0f",
+    "0x63f87528ebe3318bd7a40a395a691e4569ac7be857d172e457c2255a421503f2",
+    "0x6bbbc0b7a47fe2147e9eec4e28cbbacab13dd5fb5aa03d9a2afd01198d0c3b43",
+    "0x831a84f71b55f0185036e7e463f0d0df2e6e13999a1ff22fe89b039cef3ecd9b",
+    "0x90965a6f76ee42bb3b85b48a62f28574dbc28942256305ba6f6869b90cc2e999",
+    "0xaa9f52004f4e8734545a1a6909b1fce90f1be9613127e874c5a93d391678c220",
+    "0xac3d34d072c6503e5ef3ded02319ce6aa2ff793995c53d8cae63550549008f1f",
+    "0xaef9d4218724a46f9ef504eefbe1eca14f4e7a27084373a9415a37a8f1ef102f",
+    "0xc3ec566df6c388a23f4641b84b85552a2f3701687cd5b806d15720070b54572a",
+    "0xc74068630e08aec4cad6988bbaccc5252309c7751102065b452efd411b17a443",
+    "0xcddc2f1790de6cb213e582e063d3b2bf73edb63de8605d5145a23ae82de56d46",
+    "0xd4497b0e6193e734701636e6fe398d3a23a3275927b1b0bed0b119ed0b8e7795",
+    "0xded1942b060b246ca7bb6af116708d3b160e0b30910157e497bca55d1a2eb456",
+    "0xe3d0d2160bc081b343b54c2d0e69034d5025c33e067aeda2dae76aa7da87bc92",
+    "0xe50254545a0b04d1e5eb63cd29976755a5831de978a843d0807aca60032e39eb",
+    "0xe6fa7bbec5c53b99fd491a1a7bfe247c73fe5478af26e2ca7db6d0a918cbe89f",
+    "0xf8194adb4b77771d7d01fd6c3b3f7f52d6b89f02e2bcae9b2d091b0f0322efc2"
+   ],
+   "sampleRow": {
+    "epoch": "2026-12-13",
+    "epochId": 20261213,
+    "agentId": "estate:vault:007",
+    "alias": "vault-007",
+    "name": "Vault 007, Liquidation Keeper",
+    "outcome": "complete",
+    "granularity": "individual",
+    "proofCouncil": "PASS",
+    "leaf": "0xaef9d4218724a46f9ef504eefbe1eca14f4e7a27084373a9415a37a8f1ef102f",
+    "root": "0xa1dba42377dac8bafeb89694b9b195f9f55781758fa4c2b033b974b68f96cf94",
+    "chainId": 84532,
+    "rootStatus": "published",
+    "jobId": 2026121307
+   },
+   "sampleProof": [
+    "0xc3ec566df6c388a23f4641b84b85552a2f3701687cd5b806d15720070b54572a",
+    "0xa4fb5a3fd20d4a66e0bc3e33c32d2a30977db13535e932dacf3e92921e93e102",
+    "0x7620f2f5703be5a72c1f6f5804d29f089315917fb81cf2129f79e17439d3a770",
+    "0x3c3435bff63cbf65d92415af3b5348199ea3846bf54009180d964f5bbe8fdf3a",
+    "0x0be945c79e6307bcbee5038a56ee899d8b95811f1df37a08d0a8d98d885dd22b"
+   ]
+  },
+  {
+   "epoch": "2026-12-14",
+   "epochId": 20261214,
+   "root": "0x7ae4511da0ac72a63006acb12d5ab0eb58f9d7573a0ebd369fe8d1ac3263c531",
+   "rootStatus": "built",
+   "chainId": 8453,
+   "publishedOnChainIds": [],
+   "leaves": [
+    "0x07855d35c60226bdafecf481e92882a43598384fdfef27fcc8e9378a3eface07",
+    "0x12e825f556dbaf02384102bfcf3a0f4b989e8514ecaa71196ac8a1ad51be6e74",
+    "0x1c743902c26bd1b7a5463a740c2640a6cfcdd858dedae8712cd5bf1a7fa78382",
+    "0x21aa65d86e4b3aabdd26f278cabb60f704307d4f7b574799a07024118719ce2c",
+    "0x3415cfb337c9c7164e7153ec3477fc29c074fa1e061c4b5876d55445e6834da9",
+    "0x36c505efc3ebff3e087175dfb46421e9afb07669f198899a11354a52a4f5f7d7",
+    "0x3b2f98957d5f216196ab4fc3a5857fd8016355132c30a9d23e2ace2c5ae52a03",
+    "0x3c4b31a330c66512bb353fc043e56fcc7a7bfef13d82cf7fad18bd5481561ae1",
+    "0x3fad7686f45cf8814e7aceeef6b54c8d03d187287daac5df3f433d7111d19bae",
+    "0x43db31de55fb7fdc24fbeb967e504ab76e61e6cefb540a1f4f94a4694f332f8a",
+    "0x46bab5f80ab61bff7c9d9f4531ec88dc082425768d1ffcf7f931373b3026272f",
+    "0x47d3146462ebfa0d5d593838c4c3afa77f02604525bd448f28c4c39c85d04002",
+    "0x7050d707716ee740685f317308d4be5d0e0a65ce72e07f438027ba4b3c6889d8",
+    "0x758e9eb1132eae09736efb92c297eefe79f5e9663721fe574bcf187db40b74da",
+    "0x7d51bf26bc6d366953079d5505f7e26ba4f81ede0172ce0c957af2ad4d797c0d",
+    "0xa16919b4cdae102d3696831c7af515e5756300aa43fe5e44ab09dccdf83ad451",
+    "0xa3b3c8367313a08418da79a89fe47a3cdffbe76915ae3014dd101ca1ee43645e",
+    "0xcb317cb9ff6825bc79dbb27fd5bfb0acc7b79bbecc95cb3e59f0a1e054e65f05",
+    "0xec762d7d50c696d9b84d5062e569762fb9410c45bfb555b0eaa55784a24cae6f",
+    "0xeeca4231e585bdd91a3901310a328e4df2f3d40afb650a063ed9cfc59491dfb2",
+    "0xfd077feef7539921f82722657be2730a0ec37f1a8695354f7ebdc70b95ab2cdb",
+    "0xffbcfeb8a1f816831edfb97a9b270c5a17697bb9028a456c84855a901629ad77"
+   ],
+   "sampleRow": {
+    "epoch": "2026-12-14",
+    "epochId": 20261214,
+    "agentId": "estate:vault:007",
+    "alias": "vault-007",
+    "name": "Vault 007, Liquidation Keeper",
+    "outcome": "complete",
+    "granularity": "individual",
+    "proofCouncil": "PASS",
+    "leaf": "0x47d3146462ebfa0d5d593838c4c3afa77f02604525bd448f28c4c39c85d04002",
+    "root": "0x7ae4511da0ac72a63006acb12d5ab0eb58f9d7573a0ebd369fe8d1ac3263c531",
+    "chainId": 8453,
+    "rootStatus": "built",
+    "jobId": 2026121407
+   },
+   "sampleProof": [
+    "0x46bab5f80ab61bff7c9d9f4531ec88dc082425768d1ffcf7f931373b3026272f",
+    "0x6f352b18ccfe5b2d338c06ccdf95ace6281edfbeb46141f32f6f689fa27fddc3",
+    "0x4440182870dbf504daf33779f76347fc082415a7dcbf66f81f958a4df403a4af",
+    "0x41211fad3d88165a350f65dce3fecd560c5e95292dbb9eda8fcbc0120ef25b68",
+    "0xe81ed8e8929c5551144faf70fc5120eecafd3391ab507394ca99cd76de84a395"
+   ]
+  },
+  {
+   "epoch": "2026-12-07",
+   "epochId": 20261207,
+   "root": "0x3c19fa914e737cea725a8b416dc746cda503c82a2be0c2aeb6ae4a687d4aa2c9",
+   "rootStatus": "published",
+   "chainId": 84532,
+   "publishedOnChainIds": [
+    84532
+   ],
+   "leaves": [
+    "0x1a4ec3719725cb7e93e120f2b7b10290ca8e3e21b4fa148005ab9b65953a74b4",
+    "0x2fd3f83598b0a262b4ecae8706dd541db86166fa9307b31180dc7e523525a1b3",
+    "0xab4d13d702fa5857950fb87ad01933ba75270a40e9f38ef2fe3f653814070c5b",
+    "0xcbc6c93fc08bf19944e3889a1f8d3df9ee1a552b9f0027a8518a6e127c4b125c",
+    "0xcfc76a587ae7cf6e2735313ec2765c4006d678b98ae5ee64858fc05ededdf09b"
+   ],
+   "sampleRow": {
+    "epoch": "2026-12-07",
+    "epochId": 20261207,
+    "agentId": "estate:vault:007",
+    "alias": "vault-007",
+    "name": "Vault 007, Liquidation Keeper",
+    "outcome": "reject",
+    "granularity": "grouped",
+    "proofCouncil": null,
+    "leaf": "0xcfc76a587ae7cf6e2735313ec2765c4006d678b98ae5ee64858fc05ededdf09b",
+    "root": "0x3c19fa914e737cea725a8b416dc746cda503c82a2be0c2aeb6ae4a687d4aa2c9",
+    "chainId": 84532,
+    "rootStatus": "published",
+    "jobId": 2026120702
+   },
+   "sampleProof": [
+    "0x8fd835ffd4eb0a84584aa03cdedde4e4fcaaf88b0c1a44bd5ddf84a24c6a0bfc"
+   ]
+  }
+ ]
+}
