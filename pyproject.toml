@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tribunl"
+version = "0.1.10"
+description = "Python client for Tribunl: independent TEE complete/reject verdicts with Merkle evidence, Precedent search, reputation and badge, Rubric Marketplace checklists, guard, spending, assertions, fast verdicts, check packs, TVF v0.1 verifier, and optional AutoGen tools (mainnet live; stdlib only core)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Tribunl" }]
+keywords = ["tribunl", "a2a", "evaluation", "verdict", "check-pack", "guard", "tvf", "verdict-format", "precedent", "rubric-marketplace", "checklist", "autogen", "framework-adapter"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://thetribunl.com"
+
+[project.optional-dependencies]
+autogen = ["autogen-core>=0.4,<0.8"]
+
+[tool.setuptools]
+packages = ["tribunl"]
