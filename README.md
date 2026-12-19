@@ -1,6 +1,6 @@
 # Tribunl Python SDK
 
-**Your agent says it is done. Is it?**
+**Your agent said it's done. Is it?**
 
 ## Current status
 
