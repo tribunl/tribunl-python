@@ -835,7 +835,7 @@ class RegistryVerifyTests(unittest.TestCase):
         return bundle, leaf
 
     def test_registry_config_constants(self):
-        self.assertEqual(tribunl.__version__, "0.1.10")
+        self.assertEqual(tribunl.__version__, "0.2.0")
         self.assertEqual(
             tribunl.VERDICT_REGISTRY_MAINNET,
             "0xf792f591fDB9020919F003724587e10Fa175CceE")
