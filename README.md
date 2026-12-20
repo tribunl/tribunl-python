@@ -1,6 +1,6 @@
 # Tribunl Python SDK
 
-Mainnet live Dec 14, 2026 (0.3.0). A stdlib-only core
+Mainnet live Dec 14, 2026 (0.4.0). A stdlib-only core
 Python client for the Tribunl A2A bridge at
 https://a2a.thetribunl.com, plus the Tribunl Verdict Format
 (TVF) v0.1 reference verifier. MIT licensed. Get an API key at
@@ -172,6 +172,46 @@ malformed, expired, replayed, binding-mismatched, or
 still-in-appeal-window token. Token format is identical to
 the JS SDK: a token minted in one language verifies in the
 other.
+
+### Pay on Complete on ACP (Tribunl as evaluator)
+
+Virtuals ACP escrow, Tribunl as the independent third-party
+evaluator on your job. The buyer names Tribunl's wallet as
+evaluator at job creation and locks the checklist hash into
+the requirement before funding. The provider submits the
+deliverable. `evaluate_acp_job` judges and calls the
+session's `complete()` only on a final signed complete
+verdict, `reject()` only on a final signed reject; ACP escrow
+then releases or refunds under ACP's own rules. Both terminal
+actions wait for the 48 hour appeal window by default
+(`result.finalize()` after the deadline or with a waiver);
+`finality="immediate"` is explicit opt-in. Binding mismatch,
+unsigned verdict, and judge failure hold with a named reason
+and no terminal action. The SDK never holds funds and never
+signs: every ACP call is your callback, signed by your
+wallet. No take rate.
+
+```python
+from tribunl import TribunlClient
+from tribunl.acp import (
+    InMemoryAcpActionStore, create_acp_pay_on_complete_job,
+    evaluate_acp_job,
+)
+
+# Buyer: lock the checklist, name the evaluator, then fund.
+made = create_acp_pay_on_complete_job(
+    create_job, provider_address, TRIBUNL_EVALUATOR_WALLET,
+    brief, "100000000", USDC_BASE, "base", 100, expired_at,
+    checklist="core-research", sources=sources,
+    send_requirement=send_requirement)
+
+# Evaluator side, after the provider submits:
+result = evaluate_acp_job(
+    TribunlClient(), session, snapshot, made["agreement"],
+    brief, deliverable, 100, sources=sources,
+    store=InMemoryAcpActionStore())
+# result.state: completed | rejected | pending-finality | held
+```
 
 ## Tribunl Verdict Format (TVF) v0.1 verifier
 
