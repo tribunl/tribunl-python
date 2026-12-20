@@ -125,7 +125,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "TribunlClient",
@@ -144,6 +144,15 @@ __all__ = [
     "RegistryConfigError",
     "evaluate",
     "pay_on_complete",
+    "pay_on_complete_x402",
+    "verdict_token_claims",
+    "mint_verdict_token",
+    "verify_verdict_token",
+    "verdict_token_gate",
+    "hs256_signer",
+    "InMemoryNonceStore",
+    "VERDICT_TOKEN_HEADER",
+    "VERDICT_TOKEN_TTL_SECONDS",
     "guard_check",
     "spend_check",
     "assertion",
@@ -4525,3 +4534,19 @@ def tvf_conformance_level(verdict, **kwargs):
     see verify_verdict for the label and what is missing)."""
     return verify_verdict(verdict, **kwargs)["conformance"][
         "issuer_level"]
+
+
+# Pay on Complete on x402 (tribunl.x402): buyer helper, verdict
+# token mint and verify, seller gate. Re-exported here so
+# `from tribunl import pay_on_complete_x402` works.
+from .x402 import (  # noqa: E402
+    VERDICT_TOKEN_HEADER,
+    VERDICT_TOKEN_TTL_SECONDS,
+    InMemoryNonceStore,
+    hs256_signer,
+    mint_verdict_token,
+    pay_on_complete_x402,
+    verdict_token_claims,
+    verdict_token_gate,
+    verify_verdict_token,
+)
