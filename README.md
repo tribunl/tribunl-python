@@ -1,20 +1,6 @@
 # Tribunl Python SDK
 
-**Your agent said it's done. Is it?**
-
-## Current status
-
-Updated Dec 20, 2026: 628 verdicts (508 complete, 120 reject), 616 vault rows, and 28 epochs through Dec 18. The Dec 17 and Dec 18 roots are dual published, Dec 18 was the last dual-published epoch, roots mainnet only from the Dec 19 epoch onward.
-
-- Judge v24 is fail-closed on every claim. The evaluator and signer are separate roles: the evaluator judges the evidence, and the signer signs the verdict.
-- The hosted MCP server has 7 tools at https://a2a.thetribunl.com/mcp. Sign in on the website and approve the connection, or use the paste-key fallback. Docs: https://thetribunl.com/mcp/
-- The GitHub Marketplace listing is live. Payment reconciliation, the ledger, and appeal paths are live, along with the badge generator.
-- Adapters are available for LangChain, CrewAI, AutoGen, and the Vercel AI SDK (@tribunl/ai-sdk on npm).
-- Pay on Complete drop-in is live in tribunl 0.2.0: `client.pay_on_complete(...)` wraps your release function. Complete releases exactly once, reject holds, 48 hour appeal finality by default, immediate release explicit opt-in. Tribunl never holds funds, no take rate. Spec: https://thetribunl.com/standard/pay-on-complete-0.1/
-- Weekly digest: [Interesting Fails Of The Week: The Tribunl Reject Digest, Issue 001](https://thetribunl.com/digest/001/) is live, with reject patterns from verdicts requested through SDKs like this one. [Archive](https://thetribunl.com/digest/), [RSS](https://thetribunl.com/digest/rss.xml), and [JSON feed](https://thetribunl.com/digest/feed.json).
-- [How it works](https://thetribunl.com/) and [Compare Tribunl](https://thetribunl.com/compare/).
-
-Mainnet live Dec 14, 2026 (0.2.0). A stdlib-only core
+Mainnet live Dec 14, 2026 (0.3.0). A stdlib-only core
 Python client for the Tribunl A2A bridge at
 https://a2a.thetribunl.com, plus the Tribunl Verdict Format
 (TVF) v0.1 reference verifier. MIT licensed. Get an API key at
@@ -87,7 +73,12 @@ nonnegative. API keys come from the `api_key` argument or the
 
 ## Pay on Complete
 
-Wrap your pay function. Tribunl judges the delivered work against a checklist locked before judging. Complete runs your release exactly once. Reject never does. The rail or the parties hold the funds. Tribunl never holds funds, never signs payments, and takes no cut of the job value. The verdict fee is the usual price, $2 core and retail, $25 B2B.
+Wrap your pay function. Tribunl judges the delivered work against
+a checklist locked before judging. Complete runs your release
+exactly once. Reject never does. The rail or the parties hold the
+funds. Tribunl never holds funds, never signs payments, and takes
+no cut of the job value. The verdict fee is the usual price, $2
+core and retail, $25 B2B.
 
 ```python
 from tribunl import TribunlClient
@@ -106,9 +97,81 @@ print(result.state)    # "pending-finality" inside the appeal window
 print(result.receipt)  # Release Signal receipt, every outcome
 ```
 
-Finality defaults to the 48 hour appeal window. A complete verdict inside the window returns `pending-finality` and release does not run yet. Call `result.finalize()` after the appeal deadline, or with a real appeal waiver. `finality="immediate"` is explicit opt-in chosen at agreement time: it releases on complete, and a later appeal can change the record and reputation, not money already released. Fail closed on reject, judge error, timeout, unsigned or unknown verdict, and payment required for the verdict fee: state `held`, release never runs. Duplicate and concurrent calls with the same idempotency key on one client judge once and release at most once. If release raises, state is `release-failed` with no automatic retry: retry on your rail with the same idempotency key. The API key comes from client config or `TRIBUNL_API_KEY` only and never appears in the result or receipt.
+Finality defaults to the 48 hour appeal window. A complete
+verdict inside the window returns `pending-finality` and release
+does not run yet. Call `result.finalize()` after the appeal
+deadline, or with a real appeal waiver. `finality="immediate"`
+is explicit opt-in chosen at agreement time: it releases on
+complete, and a later appeal can change the record and
+reputation, not money already released. Fail closed on reject,
+judge error, timeout, unsigned or unknown verdict, and payment
+required for the verdict fee: state `held`, release never runs.
+Duplicate and concurrent calls with the same idempotency key on
+one client judge once and release at most once. If release
+raises, state is `release-failed` with no automatic retry: retry
+on your rail with the same idempotency key. The API key comes
+from client config or `TRIBUNL_API_KEY` only and never appears
+in the result or receipt.
 
-Spec v0.1 and conformance suite: https://thetribunl.com/standard/pay-on-complete-0.1/ and https://github.com/tribunl/tribunl-spec/tree/main/conformance . Guide: https://thetribunl.com/pay-on-complete/ Past verdicts: https://thetribunl.com/verdicts/
+Spec v0.1 and conformance suite:
+https://thetribunl.com/standard/pay-on-complete-0.1/ and
+https://github.com/tribunl/tribunl-spec/tree/main/conformance .
+Guide: https://thetribunl.com/pay-on-complete/
+Past verdicts: https://thetribunl.com/verdicts/
+
+### Pay on Complete on x402
+
+x402 is pay per request, not escrow. The buyer agent holds the
+funds until the verdict is complete, then its own wallet signs
+the x402 payment to the seller endpoint.
+`pay_on_complete_x402` judges first and pays only on a final
+complete verdict, with a short-lived verdict token attached so
+the seller can verify before serving. Reject, error, timeout,
+unsigned, and pending-finality send no payment. The 402
+challenge must match the agreed amount, asset, network, and
+payee exactly, or nothing is signed. The SDK never signs
+payments and never sees a wallet key: `sign_payment` is your
+wallet code.
+
+```python
+from tribunl import TribunlClient
+from tribunl.x402 import (
+    hs256_signer, mint_verdict_token, pay_on_complete_x402,
+    verdict_token_claims,
+)
+
+binding = {
+    "amount": "500000000",  # atomic units, 500 USDC
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "network": "base",
+    "payee": "0xSellerAddress",
+    "resource": "https://seller.example/work",
+}
+
+result = pay_on_complete_x402(
+    client,
+    brief=brief, deliverable=deliverable, job_value_usd=500,
+    seller_url=binding["resource"],
+    amount=binding["amount"], asset=binding["asset"],
+    network=binding["network"], payee=binding["payee"],
+    sign_payment=lambda challenge: sign_with_your_wallet(challenge),
+    verdict_token=lambda receipt: mint_verdict_token(
+        verdict_token_claims(receipt, **binding),
+        kid="house-1", alg="HS256",
+        sign=hs256_signer(TOKEN_SECRET)),
+)
+```
+
+The verdict token (`tvt1.` format, ES256 or HS256, 1 hour
+default expiry) binds the verdict to one agreement, checklist,
+deliverable hash, amount, asset, network, payee, and resource,
+with a single-use nonce. It is only minted for a signed
+complete verdict. Sellers verify before serving with
+`verdict_token_gate`, which fails closed on a missing,
+malformed, expired, replayed, binding-mismatched, or
+still-in-appeal-window token. Token format is identical to
+the JS SDK: a token minted in one language verifies in the
+other.
 
 ## Tribunl Verdict Format (TVF) v0.1 verifier
 
@@ -273,7 +336,7 @@ testnet. Bridge payments are Stripe live mode and x402 on Base
 mainnet. When a job needs payment, `evaluate()` returns a
 PaymentRequired object with a checkout URL instead of raising.
 
-Module functions: `evaluate`, `pay_on_complete`, `guard_check`, `spend_check`,
+Module functions: `evaluate`, `pay_on_complete`, `pay_on_complete_x402`, `guard_check`, `spend_check`,
 `assertion`, `fast_verdict`, `check_pack`, `check_balance`,
 `reputation`, `precedent`, `list_rubrics`, `get_rubric`,
 `publish_rubric`, `resume`, `verify`, `verify_verdict`,
@@ -284,6 +347,8 @@ Precedent is free case-law search over past verdicts, with
 denominators and citations.
 
 ## Changelog
+
+- 0.3.0: Pay on Complete on x402. `pay_on_complete_x402` buyer helper (judge first, pay the seller endpoint only on a final complete verdict, challenge must match the agreed amount, asset, network, and payee), verdict token mint and verify (`tvt1.` format, ES256 and HS256, single-use nonce, appeal-finality gate), and `verdict_token_gate` seller check. Identical token format to `@tribunl/sdk` 0.3.0. x402 is pay per request, not escrow: the buyer holds funds until complete, Tribunl never holds funds and never signs payments.
 
 - 0.2.0: Pay on Complete drop-in. `client.pay_on_complete(...)` and module `pay_on_complete(...)` mirror the JS SDK `@tribunl/sdk` 0.2.0 semantics: complete releases exactly once, reject holds, 48 hour appeal finality by default with `finalize()`, immediate release explicit opt-in, fail closed, idempotency dedupe, Release Signal receipt on every outcome. Spec v0.1 at https://thetribunl.com/standard/pay-on-complete-0.1/
 - 0.1.10: AutoGen extra. `pip install "tribunl[autogen]"` adds
