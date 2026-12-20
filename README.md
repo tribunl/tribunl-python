@@ -10,10 +10,11 @@ Updated Dec 20, 2026: 628 verdicts (508 complete, 120 reject), 616 vault rows, a
 - The hosted MCP server has 7 tools at https://a2a.thetribunl.com/mcp. Sign in on the website and approve the connection, or use the paste-key fallback. Docs: https://thetribunl.com/mcp/
 - The GitHub Marketplace listing is live. Payment reconciliation, the ledger, and appeal paths are live, along with the badge generator.
 - Adapters are available for LangChain, CrewAI, AutoGen, and the Vercel AI SDK (@tribunl/ai-sdk on npm).
+- Pay on Complete drop-in is live in tribunl 0.2.0: `client.pay_on_complete(...)` wraps your release function. Complete releases exactly once, reject holds, 48 hour appeal finality by default, immediate release explicit opt-in. Tribunl never holds funds, no take rate. Spec: https://thetribunl.com/standard/pay-on-complete-0.1/
 - Weekly digest: [Interesting Fails Of The Week: The Tribunl Reject Digest, Issue 001](https://thetribunl.com/digest/001/) is live, with reject patterns from verdicts requested through SDKs like this one. [Archive](https://thetribunl.com/digest/), [RSS](https://thetribunl.com/digest/rss.xml), and [JSON feed](https://thetribunl.com/digest/feed.json).
 - [How it works](https://thetribunl.com/) and [Compare Tribunl](https://thetribunl.com/compare/).
 
-Mainnet live Dec 14, 2026 (0.1.10). A stdlib-only core
+Mainnet live Dec 14, 2026 (0.2.0). A stdlib-only core
 Python client for the Tribunl A2A bridge at
 https://a2a.thetribunl.com, plus the Tribunl Verdict Format
 (TVF) v0.1 reference verifier. MIT licensed. Get an API key at
@@ -83,6 +84,31 @@ states `job_value_usd`, the value of the job in USD: at least
 $25 for core and retail verdicts, no floor for B2B beyond
 nonnegative. API keys come from the `api_key` argument or the
 `TRIBUNL_API_KEY` environment variable.
+
+## Pay on Complete
+
+Wrap your pay function. Tribunl judges the delivered work against a checklist locked before judging. Complete runs your release exactly once. Reject never does. The rail or the parties hold the funds. Tribunl never holds funds, never signs payments, and takes no cut of the job value. The verdict fee is the usual price, $2 core and retail, $25 B2B.
+
+```python
+from tribunl import TribunlClient
+
+client = TribunlClient()
+
+result = client.pay_on_complete(
+    brief="Check this note against its sources.",
+    deliverable="The delivered note.",
+    sources=[{"id": "S1", "url": "https://example.com/source"}],
+    job_value_usd=500,
+    checklist="core-research",
+    release=lambda ctx: pay_seller(ctx.idempotency_key),
+)
+print(result.state)    # "pending-finality" inside the appeal window
+print(result.receipt)  # Release Signal receipt, every outcome
+```
+
+Finality defaults to the 48 hour appeal window. A complete verdict inside the window returns `pending-finality` and release does not run yet. Call `result.finalize()` after the appeal deadline, or with a real appeal waiver. `finality="immediate"` is explicit opt-in chosen at agreement time: it releases on complete, and a later appeal can change the record and reputation, not money already released. Fail closed on reject, judge error, timeout, unsigned or unknown verdict, and payment required for the verdict fee: state `held`, release never runs. Duplicate and concurrent calls with the same idempotency key on one client judge once and release at most once. If release raises, state is `release-failed` with no automatic retry: retry on your rail with the same idempotency key. The API key comes from client config or `TRIBUNL_API_KEY` only and never appears in the result or receipt.
+
+Spec v0.1 and conformance suite: https://thetribunl.com/standard/pay-on-complete-0.1/ and https://github.com/tribunl/tribunl-spec/tree/main/conformance . Guide: https://thetribunl.com/pay-on-complete/ Past verdicts: https://thetribunl.com/verdicts/
 
 ## Tribunl Verdict Format (TVF) v0.1 verifier
 
@@ -247,7 +273,7 @@ testnet. Bridge payments are Stripe live mode and x402 on Base
 mainnet. When a job needs payment, `evaluate()` returns a
 PaymentRequired object with a checkout URL instead of raising.
 
-Module functions: `evaluate`, `guard_check`, `spend_check`,
+Module functions: `evaluate`, `pay_on_complete`, `guard_check`, `spend_check`,
 `assertion`, `fast_verdict`, `check_pack`, `check_balance`,
 `reputation`, `precedent`, `list_rubrics`, `get_rubric`,
 `publish_rubric`, `resume`, `verify`, `verify_verdict`,
@@ -259,6 +285,7 @@ denominators and citations.
 
 ## Changelog
 
+- 0.2.0: Pay on Complete drop-in. `client.pay_on_complete(...)` and module `pay_on_complete(...)` mirror the JS SDK `@tribunl/sdk` 0.2.0 semantics: complete releases exactly once, reject holds, 48 hour appeal finality by default with `finalize()`, immediate release explicit opt-in, fail closed, idempotency dedupe, Release Signal receipt on every outcome. Spec v0.1 at https://thetribunl.com/standard/pay-on-complete-0.1/
 - 0.1.10: AutoGen extra. `pip install "tribunl[autogen]"` adds
   `tribunl.autogen.tribunl_tools()` returning precedent, evaluate,
   and reputation FunctionTools. Core SDK still imports without
