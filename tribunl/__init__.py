@@ -20,6 +20,16 @@ Quick start::
     from tribunl import verify
     print(verify(verdict))
 
+pay_on_complete() is the Pay on Complete v0.1 drop-in: wrap your
+pay function, Tribunl judges the delivered work against a
+checklist locked before judging, complete runs release exactly
+once, reject never does. Finality defaults to the 48 hour appeal
+window, immediate release is explicit opt-in, every failure
+holds, and a Release Signal receipt comes back on every outcome.
+The rail or the parties hold the funds. Tribunl never holds
+funds, never signs payments, and takes no cut of the job value.
+Spec: https://thetribunl.com/standard/pay-on-complete-0.1/
+
 verify_verdict() is the Tribunl Verdict Format (TVF) v0.1
 reference verifier: offline structure, evidenceHash, outcome
 rule, signature, leaf v1, and Merkle proof checks with a
@@ -98,13 +108,16 @@ an existing task by id never needs the value again.
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import hashlib
 import hmac
+import inspect
 import json
 import math
 import os
 import re
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -112,12 +125,14 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-__version__ = "0.1.10"
+__version__ = "0.2.0"
 
 __all__ = [
     "TribunlClient",
     "Verdict",
     "PaymentRequired",
+    "PayOnCompleteResult",
+    "ReleaseContext",
     "TribunlError",
     "AuthenticationError",
     "RateLimitError",
@@ -128,6 +143,7 @@ __all__ = [
     "MicroPaymentRequiredError",
     "RegistryConfigError",
     "evaluate",
+    "pay_on_complete",
     "guard_check",
     "spend_check",
     "assertion",
@@ -171,6 +187,9 @@ __all__ = [
     "DEFAULT_POLL_TIMEOUT",
     "JOB_TYPES",
     "PRICES_USD",
+    "HOUSE_CHECKLISTS",
+    "APPEAL_WINDOW_SECONDS",
+    "PAY_ON_COMPLETE_SPEC_VERSION",
     "CHECK_PACKS",
     "VERDICT_REGISTRY_MAINNET",
     "VERDICT_REGISTRY_SEPOLIA",
@@ -596,6 +615,141 @@ class PaymentRequired:
                 f"checkout_url={self.checkout_url!r})")
 
 
+# --- pay on complete ------------------------------------------------
+# Pay on Complete v0.1: wrap your pay function, Tribunl judges the
+# delivered work against a checklist locked before judging, complete
+# runs release exactly once, reject never does. The rail or the
+# parties hold the funds. Tribunl never holds funds, never signs
+# payments, and takes no cut of the job value. Finality defaults to
+# the 48 hour appeal window; "immediate" is explicit opt-in chosen
+# at agreement time. Every failure holds. Spec:
+# https://thetribunl.com/standard/pay-on-complete-0.1/
+
+PAY_ON_COMPLETE_SPEC_VERSION = "0.1"
+APPEAL_WINDOW_SECONDS = 48 * 60 * 60
+
+# House checklist names mapped to job types, same as the JS SDK.
+HOUSE_CHECKLISTS = {
+    "core-research": "research",
+    "research": "research",
+    "core-code": "code",
+    "code": "code",
+    "core-data": "data",
+    "data": "data",
+    "retail": "retail",
+    "b2b": "b2b",
+}
+
+
+class ReleaseContext:
+    """Context handed to the release callback.
+
+    Attributes:
+        idempotency_key: pass this to your rail so a retry cannot
+            pay twice.
+        agreement_id: the agreement id.
+        receipt: the Release Signal receipt dict. Its state is
+            updated in place as the outcome settles.
+    """
+
+    def __init__(self, idempotency_key, agreement_id, receipt):
+        self.idempotency_key = idempotency_key
+        self.agreement_id = agreement_id
+        self.receipt = receipt
+
+    def __repr__(self):
+        return (f"ReleaseContext(agreement_id={self.agreement_id!r}, "
+                f"idempotency_key={self.idempotency_key!r})")
+
+
+class PayOnCompleteResult:
+    """Result of pay_on_complete(). A hold is a result, not an
+    exception. Only validation errors raise.
+
+    Attributes:
+        kind: always "pay-on-complete".
+        state: "released", "held", "pending-finality", or
+            "release-failed".
+        released: True only when the release callback completed.
+        verdict: the Verdict, or None when no verdict was reached.
+        payment_required: PaymentRequired when the verdict fee
+            needs payment before judging, else None.
+        receipt: the Release Signal receipt dict, returned on
+            every outcome. Unknown upstream fields are None, never
+            invented. The API key never appears here.
+        release_result: whatever the release callback returned.
+        error: captured error text for held and release-failed
+            outcomes, with the API key scrubbed, else None.
+
+    finalize(appeal_waived=False) finalizes a pending-finality
+    result after the appeal deadline, or with a real appeal
+    waiver: it runs release exactly once and returns the updated
+    result. On any other state it returns the result unchanged.
+    It never re-judges and never re-charges.
+    """
+
+    def __init__(self, state, verdict, payment_required, receipt,
+                 release_result, error, finalize_impl):
+        self.kind = "pay-on-complete"
+        self.state = state
+        self.released = state == "released"
+        self.verdict = verdict
+        self.payment_required = payment_required
+        self.receipt = receipt
+        self.release_result = release_result
+        self.error = error
+        self._finalize_impl = finalize_impl
+
+    def finalize(self, appeal_waived=False):
+        return self._finalize_impl(appeal_waived=appeal_waived)
+
+    def to_dict(self):
+        return {
+            "kind": self.kind,
+            "state": self.state,
+            "released": self.released,
+            "verdict": (self.verdict.to_dict()
+                        if self.verdict is not None else None),
+            "paymentRequired": (
+                {"checkoutUrl": self.payment_required.checkout_url,
+                 "taskId": self.payment_required.task_id,
+                 "price": self.payment_required.price}
+                if self.payment_required is not None else None),
+            "receipt": copy.deepcopy(self.receipt),
+            "releaseResult": self.release_result,
+            "error": self.error,
+        }
+
+    def __repr__(self):
+        return (f"PayOnCompleteResult(state={self.state!r}, "
+                f"released={self.released!r}, "
+                f"agreement_id={self.receipt.get('agreementId')!r})")
+
+
+def _parse_iso_seconds(value):
+    """ISO 8601 timestamp to epoch seconds, or None."""
+    if not isinstance(value, str) or not value:
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.timestamp()
+
+
+def _iso_z(epoch_seconds):
+    """Epoch seconds to ISO 8601 UTC with milliseconds, Z suffix,
+    matching the JS SDK receipt format."""
+    moment = datetime.fromtimestamp(epoch_seconds, tz=timezone.utc)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.") + \
+        f"{moment.microsecond // 1000:03d}Z"
+
+
 def _validate_check_pack(request):
     """Return a list of problems with a check pack request (empty
     means valid). Only the shape the client can know is checked
@@ -729,6 +883,12 @@ class TribunlClient:
         self.sepolia_registry = sepolia_registry
         self.mainnet_rpc_url = mainnet_rpc_url
         self.sepolia_rpc_url = sepolia_rpc_url
+        # Pay on Complete dedupe: idempotency key to entry with a
+        # done event and the settled result. Duplicate and
+        # concurrent calls on one client judge once and release at
+        # most once.
+        self._pay_on_complete_cache = {}
+        self._pay_on_complete_lock = threading.Lock()
 
     # -- low level HTTP ---------------------------------------------
 
@@ -1443,6 +1603,355 @@ class TribunlClient:
         return self.poll(task_id, poll_interval=poll_interval,
                          poll_timeout=poll_timeout)
 
+    # -- pay on complete ------------------------------------------------
+
+    def pay_on_complete(self, brief, deliverable, release,
+                        job_value_usd=None, checklist="core-research",
+                        sources=None, finality="appeal-window",
+                        appeal_waived=False, agreement_id=None,
+                        idempotency_key=None, rail=None,
+                        rail_job_id=None, buyer=None, seller=None,
+                        poll_interval=None, poll_timeout=None,
+                        now=None):
+        """Pay on Complete: judge the delivered work, run your
+        release callback exactly once on a final complete verdict,
+        never on reject. The rail or the parties hold the funds.
+        Tribunl never holds funds, never signs payments, and takes
+        no cut of the job value. The verdict fee is the usual
+        price, $2 core and retail, $25 B2B.
+
+        checklist is locked before judging: a house name
+        ("core-research", "core-code", "core-data", "retail",
+        "b2b", or the bare job types) or an author checklist id
+        "author/slug@version". Unknown names are a validation
+        error, never a silent default. job_value_usd is required,
+        at least $25 for core and retail.
+
+        release is your own rail code. It receives a
+        ReleaseContext with the idempotency key to pass to your
+        rail, the agreement id, and the receipt. It runs at most
+        once per agreement. A synchronous callback is the norm;
+        a callback returning an awaitable is awaited when no
+        event loop is running in this thread.
+
+        Finality defaults to "appeal-window": a complete verdict
+        inside the 48 hour appeal window returns state
+        "pending-finality" and release does not run yet. Call
+        result.finalize() after the appeal deadline, or with a
+        real appeal waiver, or call pay_on_complete again with
+        the same idempotency key after the deadline. Finality
+        "immediate" is explicit opt-in chosen at agreement time:
+        it releases on complete, and a later appeal can change
+        the record and reputation, not money already released.
+
+        Fail closed: reject, judge error, timeout, unsigned
+        verdict, unknown verdict value, and payment required for
+        the verdict fee all return state "held" with a named
+        reason in the receipt, release never runs. Validation
+        errors raise InputRequiredError before judging. If the
+        release callback raises, state is "release-failed", the
+        wrapper does not retry, and a duplicate call does not
+        re-run release: retry on your rail with the same
+        idempotency key. Duplicate and concurrent calls with the
+        same idempotency key on one client judge once and release
+        at most once. The dedupe key defaults to agreement_id,
+        else a hash of checklist, brief, deliverable, and job
+        value. The API key comes from client config or
+        TRIBUNL_API_KEY only and never appears in the result,
+        receipt, or error text.
+
+        now is a clock override for tests: a callable returning
+        epoch seconds or a datetime.
+        """
+        checklist_name = checklist.strip() \
+            if isinstance(checklist, str) else checklist
+        house_job_type = HOUSE_CHECKLISTS.get(checklist_name) \
+            if isinstance(checklist_name, str) else None
+        is_author = isinstance(checklist_name, str) and bool(
+            _RUBRIC_ID_RE.match(checklist_name))
+        problems = []
+        if not house_job_type and not is_author:
+            problems.append(
+                "checklist must be a house name ("
+                + ", ".join(HOUSE_CHECKLISTS)
+                + ") or an author checklist id like "
+                f"\"author/slug@1.0.0\", got {checklist!r}")
+        if not callable(release):
+            problems.append(
+                "release is required: pass your pay function as "
+                "release")
+        if finality not in ("appeal-window", "immediate"):
+            problems.append(
+                "finality must be \"appeal-window\" or "
+                f"\"immediate\", got {finality!r}")
+        job_type = house_job_type or "research"
+        problems.extend(_validate_job(
+            brief, deliverable, job_type, sources, job_value_usd))
+        if problems:
+            raise InputRequiredError("; ".join(problems))
+
+        deliverable_hash = "0x" + keccak256(
+            deliverable.encode()).hex()
+        value_text = str(int(job_value_usd)) \
+            if float(job_value_usd).is_integer() \
+            else repr(float(job_value_usd))
+        key = (idempotency_key.strip()
+               if isinstance(idempotency_key, str)
+               and idempotency_key.strip() else None) or \
+            (agreement_id.strip()
+             if isinstance(agreement_id, str)
+             and agreement_id.strip() else None) or \
+            "0x" + keccak256("\n".join(
+                [checklist_name, brief, deliverable,
+                 value_text]).encode()).hex()
+
+        with self._pay_on_complete_lock:
+            entry = self._pay_on_complete_cache.get(key)
+            if entry is None:
+                entry = {"done": threading.Event(), "result": None}
+                self._pay_on_complete_cache[key] = entry
+                owner = True
+            else:
+                owner = False
+        if not owner:
+            entry["done"].wait()
+            prior = entry["result"]
+            if prior.state == "pending-finality":
+                return prior.finalize(
+                    appeal_waived=bool(appeal_waived))
+            return prior
+        try:
+            result = self._run_pay_on_complete(
+                brief=brief, deliverable=deliverable,
+                release=release, job_value_usd=job_value_usd,
+                checklist=checklist_name, job_type=job_type,
+                is_author=is_author, sources=sources,
+                finality=finality, appeal_waived=bool(appeal_waived),
+                agreement_id=agreement_id, idempotency_key=key,
+                deliverable_hash=deliverable_hash, rail=rail,
+                rail_job_id=rail_job_id, buyer=buyer, seller=seller,
+                poll_interval=poll_interval,
+                poll_timeout=poll_timeout, now=now)
+            entry["result"] = result
+            return result
+        finally:
+            entry["done"].set()
+
+    def _run_pay_on_complete(self, brief, deliverable, release,
+                             job_value_usd, checklist, job_type,
+                             is_author, sources, finality,
+                             appeal_waived, agreement_id,
+                             idempotency_key, deliverable_hash,
+                             rail, rail_job_id, buyer, seller,
+                             poll_interval, poll_timeout, now):
+        def now_seconds():
+            if now is None:
+                return time.time()
+            value = now()
+            if isinstance(value, datetime):
+                if value.tzinfo is None:
+                    value = value.replace(tzinfo=timezone.utc)
+                return value.timestamp()
+            return float(value)
+
+        def scrub(text):
+            if self.api_key and isinstance(text, str):
+                return text.replace(self.api_key, "[redacted]")
+            return text
+
+        def scrub_deep(value):
+            if isinstance(value, str):
+                return scrub(value)
+            if isinstance(value, list):
+                return [scrub_deep(item) for item in value]
+            if isinstance(value, dict):
+                return {k: scrub_deep(v) for k, v in value.items()}
+            return value
+
+        agreement = agreement_id.strip() \
+            if isinstance(agreement_id, str) \
+            and agreement_id.strip() else idempotency_key
+        receipt = {
+            "specVersion": PAY_ON_COMPLETE_SPEC_VERSION,
+            "agreementId": agreement,
+            "idempotencyKey": idempotency_key,
+            "rail": rail,
+            "railJobId": rail_job_id,
+            "buyer": buyer,
+            "seller": seller,
+            "verdictId": None,
+            "taskId": None,
+            "jobId": None,
+            "verdict": None,
+            "state": "held",
+            "reason": None,
+            "checklistId": checklist,
+            "checklistHash": None,
+            "deliverableHash": deliverable_hash,
+            "evidenceRef": None,
+            "leaf": None,
+            "receiptUrl": None,
+            "signer": None,
+            "judgedAt": None,
+            "appealDeadline": None,
+            "finality": finality,
+            "releaseState": "held",
+            "jobValueUsd": job_value_usd,
+            "failedChecks": [],
+        }
+        state_box = {"verdict": None, "payment_required": None,
+                     "release_result": None, "error": None,
+                     "release_attempted": False, "result": None}
+        release_lock = threading.Lock()
+
+        def build(state):
+            receipt["state"] = state
+            receipt["releaseState"] = state
+            result = PayOnCompleteResult(
+                state=state,
+                verdict=state_box["verdict"],
+                payment_required=state_box["payment_required"],
+                receipt=receipt,
+                release_result=state_box["release_result"],
+                error=state_box["error"],
+                finalize_impl=finalize)
+            state_box["result"] = result
+            return result
+
+        def run_release():
+            with release_lock:
+                if state_box["release_attempted"]:
+                    return build(receipt["state"])
+                state_box["release_attempted"] = True
+            try:
+                value = release(ReleaseContext(
+                    idempotency_key=idempotency_key,
+                    agreement_id=agreement,
+                    receipt=receipt))
+                if inspect.isawaitable(value):
+                    value = asyncio.run(value)
+                state_box["release_result"] = value
+                state_box["error"] = None
+                receipt["reason"] = None
+                return build("released")
+            except Exception as exc:
+                state_box["error"] = scrub(
+                    str(exc) or exc.__class__.__name__)
+                receipt["reason"] = "release-failed"
+                return build("release-failed")
+
+        def finalize(appeal_waived=False):
+            current = state_box["result"]
+            if current is None or \
+                    current.state != "pending-finality":
+                return current
+            deadline = _parse_iso_seconds(receipt["appealDeadline"])
+            waived = bool(appeal_waived) or appeal_waived_input
+            if not waived and not (
+                    deadline is not None
+                    and now_seconds() >= deadline):
+                return current
+            return run_release()
+
+        appeal_waived_input = appeal_waived
+
+        try:
+            outcome = self.evaluate(
+                brief, deliverable, job_type=job_type,
+                sources=sources, job_value_usd=job_value_usd,
+                rubric=checklist if is_author else None,
+                poll_interval=poll_interval,
+                poll_timeout=poll_timeout)
+        except Exception as exc:
+            state_box["error"] = scrub(
+                str(exc) or exc.__class__.__name__)
+            receipt["reason"] = "timeout" \
+                if isinstance(exc, PollTimeoutError) else "error"
+            return build("held")
+        if isinstance(outcome, PaymentRequired):
+            state_box["payment_required"] = outcome
+            receipt["taskId"] = outcome.task_id
+            receipt["verdictId"] = outcome.task_id
+            receipt["reason"] = "payment-required"
+            state_box["error"] = (
+                "payment required for the verdict fee before "
+                "judging")
+            return build("held")
+
+        # The API key never appears in the result: scrub any
+        # upstream echo of it from the verdict payload.
+        outcome.summary = scrub(outcome.summary)
+        outcome.data = scrub_deep(outcome.data)
+        outcome.evidence_bundle = scrub_deep(
+            outcome.evidence_bundle)
+        outcome.leaf = scrub(outcome.leaf)
+        outcome.receipt_url = scrub(outcome.receipt_url)
+        state_box["verdict"] = outcome
+        data = outcome.data if isinstance(outcome.data, dict) else {}
+        bundle = outcome.evidence_bundle \
+            if isinstance(outcome.evidence_bundle, dict) else {}
+
+        def text_or_none(value):
+            return value if isinstance(value, str) and value else None
+
+        receipt["taskId"] = outcome.task_id
+        receipt["jobId"] = outcome.job_id
+        receipt["verdictId"] = outcome.task_id
+        receipt["leaf"] = outcome.leaf
+        receipt["receiptUrl"] = outcome.receipt_url
+        receipt["evidenceRef"] = outcome.receipt_url or outcome.leaf
+        receipt["checklistHash"] = (
+            text_or_none(data.get("checklistHash"))
+            or text_or_none(data.get("rubricHash"))
+            or text_or_none(bundle.get("checklistHash")))
+        receipt["signer"] = (
+            text_or_none(data.get("tvfSigner"))
+            or text_or_none(bundle.get("tvfSigner"))
+            or text_or_none(bundle.get("evaluator")))
+        receipt["judgedAt"] = text_or_none(bundle.get("judgedAt"))
+        judged = _parse_iso_seconds(receipt["judgedAt"])
+        receipt["appealDeadline"] = (
+            text_or_none(data.get("appealDeadline"))
+            or _iso_z((judged if judged is not None
+                       else now_seconds())
+                      + APPEAL_WINDOW_SECONDS))
+        checks = bundle.get("checks")
+        receipt["failedChecks"] = scrub_deep([
+            check for check in checks
+            if isinstance(check, dict)
+            and check.get("result") != "pass"
+        ]) if isinstance(checks, list) else []
+        for field in ("rail", "railJobId", "buyer", "seller",
+                      "agreementId", "idempotencyKey"):
+            receipt[field] = scrub(receipt[field])
+
+        if outcome.verdict not in ("complete", "reject"):
+            receipt["reason"] = "unknown-verdict"
+            state_box["error"] = scrub(
+                f"unknown verdict value {outcome.verdict!r}: "
+                "holding")
+            return build("held")
+        receipt["verdict"] = outcome.verdict
+        if outcome.verdict == "reject":
+            receipt["reason"] = "reject"
+            return build("held")
+        if not outcome.leaf or not receipt["signer"]:
+            receipt["reason"] = "unsigned-verdict"
+            state_box["error"] = (
+                "complete verdict is missing its leaf or signer: "
+                "holding")
+            return build("held")
+        deadline = _parse_iso_seconds(receipt["appealDeadline"])
+        window_open = (
+            finality == "appeal-window"
+            and not appeal_waived
+            and deadline is not None
+            and now_seconds() < deadline)
+        if window_open:
+            receipt["reason"] = "appeal-window"
+            return build("pending-finality")
+        return run_release()
+
     # -- verification --------------------------------------------------
 
     def verify(self, verdict=None, leaf=None, bundle=None,
@@ -1501,6 +2010,33 @@ def evaluate(brief, deliverable, job_type="research", sources=None,
                            poll_interval=poll_interval,
                            poll_timeout=poll_timeout)
 
+
+def pay_on_complete(brief, deliverable, release, job_value_usd=None,
+                    checklist="core-research", sources=None,
+                    finality="appeal-window", appeal_waived=False,
+                    agreement_id=None, idempotency_key=None,
+                    rail=None, rail_job_id=None, buyer=None,
+                    seller=None, api_key=None, base_url=None,
+                    poll_interval=DEFAULT_POLL_INTERVAL,
+                    poll_timeout=DEFAULT_POLL_TIMEOUT, now=None):
+    """Pay on Complete in one call. See
+    TribunlClient.pay_on_complete for the contract.
+
+    Dedupe across duplicate calls lives on the client, so code
+    that may call twice with the same idempotency key should
+    keep one TribunlClient and call its pay_on_complete method.
+    """
+    client = TribunlClient(api_key=api_key, base_url=base_url,
+                           poll_interval=poll_interval,
+                           poll_timeout=poll_timeout)
+    return client.pay_on_complete(
+        brief, deliverable, release, job_value_usd=job_value_usd,
+        checklist=checklist, sources=sources, finality=finality,
+        appeal_waived=appeal_waived, agreement_id=agreement_id,
+        idempotency_key=idempotency_key, rail=rail,
+        rail_job_id=rail_job_id, buyer=buyer, seller=seller,
+        poll_interval=poll_interval, poll_timeout=poll_timeout,
+        now=now)
 
 
 def _micro_client(api_key, base_url):
