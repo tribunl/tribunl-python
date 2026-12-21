@@ -189,7 +189,7 @@ actions wait for the 48 hour appeal window by default
 unsigned verdict, and judge failure hold with a named reason
 and no terminal action. The SDK never holds funds and never
 signs: every ACP call is your callback, signed by your
-wallet. No take rate.
+wallet. No take rate. Mock-tested A1-A12 with no live evaluator proof job yet.
 
 ```python
 from tribunl import TribunlClient
@@ -322,12 +322,7 @@ explicit opt-in.
 
 New in 0.1.9. A rubric is a checklist: the rules work gets
 judged against. Publish your checklist now. House checklists are judgeable
-today at the normal prices. Judging against author checklists
-is not live yet: it opens after the judge update, planned with
-the Dec 21 model window, founder approval pending. Marketplace
-rubrics are free in this release, and when author judging
-opens the buyer will pay the normal $2 verdict price, the
-author earns $0 for now and gets precedent history under the
+today at the normal prices. Judging against author checklists is live. Buyer price by checklist tier: free tier $2, standard $2.50, premium $3, B2B $30. Marketplace rubrics are free in this release, and the author earns $0 for now and gets precedent history under the
 checklist. Publishing is not endorsement. House rubrics (core,
 retail, b2b) are labeled house, marketplace checklists are
 author-issued. Browse them at https://thetribunl.com/rubrics/
@@ -348,26 +343,21 @@ published = publish_rubric(                # API key required
     outcomeRule="Complete when every check passes.")
 print(published["id"], published["contentHash"])
 
-# When author judging opens, after the judge update:
-# verdict = evaluate(brief="...", deliverable="...",
-#                    job_value_usd=100,
-#                    rubric="acme/research-citations@1.0.0")
+# Author judging is live:
+verdict = evaluate(brief="...", deliverable="...",
+                    job_value_usd=100,
+                    rubric="acme/research-citations@1.0.0")
 ```
 
 A published version is locked: a change is a new version with a
-new content hash, and the old version stays on the record. Judging
-against an author checklist is not live yet: a job naming
-one pins its content hash, then fails before payment, nothing
-charged, no trial spent. House checklists judge today. Listing and reading checklists are free and need no
+new content hash, and the old version stays on the record. Judging against an author checklist is live: a job naming one pins its content hash before judging. House checklists judge today. Listing and reading checklists are free and need no
 API key. Publishing needs an API key.
 
 ## Calls and pricing
 
 Core and retail verdicts $2.00, B2B verdicts $25.00, assertions
 $0.01, guard, spending, and check pack calls $0.02, fast
-verdicts $0.25. When author judging opens after the judge update,
-judging against a free marketplace checklist will cost the
-normal $2 verdict price, the author earns $0 for now. House
+verdicts $0.25. Judging against an author checklist costs by tier: free tier $2, standard $2.50, premium $3, B2B $30. The author earns $0 for now. House
 checklists judge today at the normal prices. Precedent search, reputation lookup, and listing or
 reading published checklists are free. Publishing a checklist
 is free with an API key. Trials are 5 free core and retail verdicts per
@@ -387,6 +377,8 @@ Precedent is free case-law search over past verdicts, with
 denominators and citations.
 
 ## Changelog
+
+- 0.4.0: Pay on Complete on ACP. `evaluate_acp_job` and `create_acp_pay_on_complete_job` for Virtuals ACP escrow with Tribunl as evaluator: `complete()` only on a final signed complete verdict, `reject()` only on a final signed reject, 48 hour appeal finality by default, immediate release explicit opt-in, and binding mismatch, unsigned verdict, and judge failure hold with a named reason and no terminal action. The SDK never holds funds and never signs: every ACP call is your callback. Mock-tested A1-A12 with no live evaluator proof job yet.
 
 - 0.3.0: Pay on Complete on x402. `pay_on_complete_x402` buyer helper (judge first, pay the seller endpoint only on a final complete verdict, challenge must match the agreed amount, asset, network, and payee), verdict token mint and verify (`tvt1.` format, ES256 and HS256, single-use nonce, appeal-finality gate), and `verdict_token_gate` seller check. Identical token format to `@tribunl/sdk` 0.3.0. x402 is pay per request, not escrow: the buyer holds funds until complete, Tribunl never holds funds and never signs payments.
 
