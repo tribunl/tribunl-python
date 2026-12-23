@@ -189,7 +189,7 @@ actions wait for the 48 hour appeal window by default
 unsigned verdict, and judge failure hold with a named reason
 and no terminal action. The SDK never holds funds and never
 signs: every ACP call is your callback, signed by your
-wallet. No take rate. Mock-tested A1-A12 with no live evaluator proof job yet.
+wallet. No take rate. The ACP evaluator is live on Base mainnet: house proof job 83454 was rejected and refunded through ACP escrow, and house proof job 83457 was completed and released through ACP escrow. Offerings are $2 core / $2 retail / $25 B2B, default finality is a 48-hour appeal window, funds stay in ACP escrow, and Tribunl never holds funds.
 
 ```python
 from tribunl import TribunlClient
@@ -378,7 +378,7 @@ denominators and citations.
 
 ## Changelog
 
-- 0.4.0: Pay on Complete on ACP. `evaluate_acp_job` and `create_acp_pay_on_complete_job` for Virtuals ACP escrow with Tribunl as evaluator: `complete()` only on a final signed complete verdict, `reject()` only on a final signed reject, 48 hour appeal finality by default, immediate release explicit opt-in, and binding mismatch, unsigned verdict, and judge failure hold with a named reason and no terminal action. The SDK never holds funds and never signs: every ACP call is your callback. Mock-tested A1-A12 with no live evaluator proof job yet.
+- 0.4.0: Pay on Complete on ACP. `evaluate_acp_job` and `create_acp_pay_on_complete_job` for Virtuals ACP escrow with Tribunl as evaluator: `complete()` only on a final signed complete verdict, `reject()` only on a final signed reject, 48 hour appeal finality by default, immediate release explicit opt-in, and binding mismatch, unsigned verdict, and judge failure hold with a named reason and no terminal action. The SDK never holds funds and never signs: every ACP call is your callback. The ACP evaluator is live on Base mainnet: house proof job 83454 was rejected and refunded through ACP escrow, and house proof job 83457 was completed and released through ACP escrow. Offerings are $2 core / $2 retail / $25 B2B, default finality is a 48-hour appeal window, funds stay in ACP escrow, and Tribunl never holds funds.
 
 - 0.3.0: Pay on Complete on x402. `pay_on_complete_x402` buyer helper (judge first, pay the seller endpoint only on a final complete verdict, challenge must match the agreed amount, asset, network, and payee), verdict token mint and verify (`tvt1.` format, ES256 and HS256, single-use nonce, appeal-finality gate), and `verdict_token_gate` seller check. Identical token format to `@tribunl/sdk` 0.3.0. x402 is pay per request, not escrow: the buyer holds funds until complete, Tribunl never holds funds and never signs payments.
 
