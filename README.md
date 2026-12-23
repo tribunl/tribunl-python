@@ -171,7 +171,7 @@ complete verdict. Sellers verify before serving with
 malformed, expired, replayed, binding-mismatched, or
 still-in-appeal-window token. Token format is identical to
 the JS SDK: a token minted in one language verifies in the
-other.
+other. Hosted mint is live Dec 23, 2026: Tribunl-issued verdict tokens from the TEE judge signer, POST https://a2a.thetribunl.com/pay-on-complete/tokens, keys at https://a2a.thetribunl.com/pay-on-complete/verdict-token-keys.json (kid tribunl-mint-91ecf8dd5f16fb41), status at /pay-on-complete/tokens/{jti}. Signed final complete only, 48-hour appeal finality by default, immediate and waived finality off, included in the verdict fee, no take rate, Tribunl never holds funds. SDK helper tokens stay agreement-party attestation, distinct, keys not in the Tribunl JWKS. Endpoint and keys live; no live mint proof claimed yet.
 
 ### Pay on Complete on ACP (Tribunl as evaluator)
 
