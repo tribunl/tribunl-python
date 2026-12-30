@@ -433,3 +433,6 @@ denominators and citations.
   api-webhook-payload and sql-data-mutation) and reputation.
 - 0.1.4: mainnet registry reads in `verify`, Base mainnet first
   with Sepolia fallback before the Dec 14, 2026 cutover.
+
+If Tribunl is useful to your agents, a [star](https://github.com/tribunl/tribunl-python) helps other developers find it.
+
